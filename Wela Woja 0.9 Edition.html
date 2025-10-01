@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wela Woja - Wise Optimization of Joint Agri-inputs</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <!-- Leaflet CSS and JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    <script src="https://unpkg.com/leaflet-geometryutil@0.10.1/src/leaflet.geometryutil.js"></script>
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        #map {
+            height: 400px;
+            width: 100%;
+            border-radius: 0.5rem;
+        }
+        /* Custom class for active tab */
+        .tab-active {
+            border-bottom: 4px solid #10b981; /* emerald-500 */
+            color: #059669; /* emerald-600 */
+            background-color: #ecfdf5; /* emerald-50 */
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="container mx-auto px-4 py-8">
+        <h1 class="text-3xl font-bold text-center mb-8 text-gray-800 flex items-center justify-center space-x-4">
+            <img src="https://th.bing.com/th/id/OIP.c1k9qds9V5wEimSoqCAH5gHaIf?r=0&cb=iwc2&rs=1&pid=ImgDetMain" alt="Kabupaten Manggarai Barat" class="w-10 h-10 object-contain" onerror="this.onerror=null; this.src='https://placehold.co/40x40/10B981/ffffff?text=Mabar';" />
+            <span>Wela Woja - Water-soil Enhanced Land Application: Wise Optimization of Joint Agri-inputs</span>
+        </h1>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Left Column: Map and Area -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">
+                    <i class="fas fa-map-marker-alt text-blue-600 mr-2"></i>
+                    Pengukuran Luasan Lahan
+                </h2>
+                <div id="map" class="mb-4"></div>
+                <p class="text-sm text-gray-600 mb-2">
+                    <i class="fas fa-info-circle mr-1"></i>
+                    Gunakan alat poligon untuk menggambar area lahan Anda di peta.
+                </p>
+                <div class="grid grid-cols-3 gap-4 mb-4">
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <p class="text-sm text-gray-600">Meter Persegi (m²)</p>
+                        <p id="area-m2" class="font-semibold text-lg">0</p>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <p class="text-sm text-gray-600">Hektar (ha)</p>
+                        <p id="area-ha" class="font-semibold text-lg">0</p>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <p class="text-sm text-gray-600">Acre</p>
+                        <p id="area-acres" class="font-semibold text-lg">0</p>
+                    </div>
+                </div>
+                <button id="reset-map" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors shadow-md w-full">
+                    <i class="fas fa-trash-alt mr-2"></i>Reset Area
+                </button>
+            </div>
+
+            <!-- Right Column: Tabs for Calculation -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                
+                <!-- Tab Navigation -->
+                <div class="flex border-b border-gray-200 mb-6">
+                    <button id="tab-pupuk" onclick="switchCalculationTab('pupuk')" class="tab-btn flex-1 py-3 text-center text-sm font-semibold transition-all duration-300 border-b-4 border-transparent text-gray-500 hover:bg-gray-50">
+                        Kalkulator Pupuk
+                    </button>
+                    <button id="tab-pestisida" onclick="switchCalculationTab('pestisida')" class="tab-btn flex-1 py-3 text-center text-sm font-semibold transition-all duration-300 border-b-4 border-transparent text-gray-500 hover:bg-gray-50">
+                        Kalkulator Pestisida
+                    </button>
+                </div>
+
+                <!-- Kalkulator Pupuk Content (Existing Logic) -->
+                <div id="content-pupuk" class="calculation-content space-y-6">
+                    <h2 class="text-xl font-semibold text-gray-700">
+                        <i class="fas fa-leaf text-green-600 mr-2"></i>
+                        Perhitungan Pupuk
+                    </h2>
+
+                    <!-- District Selection -->
+                    <div class="mb-6">
+                        <label class="block text-gray-700 font-bold mb-2 text-sm">
+                            Pilih Kecamatan:
+                        </label>
+                        <select id="district-select" class="w-full p-3 border-2 border-blue-200 rounded-lg focus:border-green-500 focus:outline-none text-gray-700 bg-white hover:border-green-400 transition-colors text-base">
+                            <option value="">-- Pilih Kecamatan --</option>
+                            <option value="macang-pacar">Macang Pacar (Urea: 150kg, NPK: 300kg per ha)</option>
+                            <option value="kuwus">Kuwus (Urea: 200kg, NPK: 300kg per ha)</option>
+                            <option value="lembor">Lembor (Urea: 250kg, NPK: 300kg per ha)</option>
+                            <option value="sano-nggoang">Sano Nggoang (Urea: 200kg, NPK: 300kg per ha)</option>
+                            <option value="komodo">Komodo (Urea: 225kg, NPK: 250kg per ha)</option>
+                            <option value="boleng">Boleng (Urea: 225kg, NPK: 250kg per ha)</option>
+                            <option value="welak">Welak (Urea: 150kg, NPK: 300kg per ha)</option>
+                            <option value="ndoso">Ndoso (Urea: 200kg, NPK: 300kg per ha)</option>
+                            <option value="lembor-selatan">Lembor Selatan (Urea: 200kg, NPK: 300kg per ha)</option>
+                            <option value="mbeliling">Mbeliling (Urea: 150kg, NPK: 300kg per ha)</option>
+                            <option value="pacar">Pacar (Urea: 175kg, NPK: 375kg per ha)</option>
+                            <option value="kuwus-barat">Kuwus Barat (Urea: 175kg, NPK: 375kg per ha)</option>
+                        </select>
+                        <p class="text-sm text-gray-500 mt-2">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            Setiap kecamatan memiliki standar dosis pupuk spesifik.
+                        </p>
+                    </div>
+
+                    <!-- Crop Selection -->
+                    <div class="mb-6">
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Pilih Komoditas:</label>
+                        <div class="grid grid-cols-3 gap-3">
+                            <button class="crop-btn bg-white border-2 border-gray-200 p-4 rounded-lg hover:border-green-500 focus:border-green-500 focus:outline-none transition-colors" data-crop="rice">
+                                <i class="fas fa-seedling text-2xl mb-2 text-green-600"></i>
+                                <p class="text-sm">Padi</p>
+                            </button>
+                            <button class="crop-btn bg-white border-2 border-gray-200 p-4 rounded-lg hover:border-green-500 focus:border-green-500 focus:outline-none transition-colors" data-crop="corn">
+                                <i class="fas fa-apple-alt text-2xl mb-2 text-yellow-600"></i>
+                                <p class="text-sm">Jagung</p>
+                            </button>
+                            <button class="crop-btn bg-white border-2 border-gray-200 p-4 rounded-lg hover:border-green-500 focus:border-green-500 focus:outline-none transition-colors" data-crop="legumes">
+                                <i class="fas fa-leaf text-2xl mb-2 text-green-500"></i>
+                                <p class="text-sm">Kedelai</p>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Results Pupuk -->
+                    <div id="results-pupuk" class="hidden">
+                        <h3 class="font-semibold text-lg mb-3 text-gray-700">Kebutuhan Pupuk:</h3>
+                        <div class="bg-gray-50 p-4 rounded-lg mb-4">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-sm text-gray-600">Urea</p>
+                                    <p id="urea-amount" class="font-semibold text-xl text-blue-600">0 kg</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-600">NPK</p>
+                                    <p id="npk-amount" class="font-semibold text-xl text-green-600">0 kg</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Application Suggestions -->
+                        <div class="bg-blue-50 p-4 rounded-lg mb-4">
+                            <h4 class="font-semibold text-sm text-blue-700 mb-2">
+                                <i class="fas fa-info-circle mr-1"></i>
+                                Saran Aplikasi
+                            </h4>
+                            <p id="suggestions" class="text-sm text-blue-600 whitespace-pre-line">
+                                Pilih komoditas dan gambar area lahan Anda di peta untuk mendapatkan rekomendasi.
+                            </p>
+                        </div>
+
+                        <!-- Organic Farming Message -->
+                        <div class="bg-green-50 p-4 rounded-lg border border-green-200">
+                            <p class="text-sm text-green-800 whitespace-pre-line">
+                                🌱 Optimal Hasil, Minimalkan Kimia!
+                                Padukan pemakaian pupuk organik seperti kompos dan kotoran ternak dengan pupuk kimia, niscaya hasil Panen Anda meningkat hingga 50% lebih tinggi. Lebih subur, lebih lestari! 💚✨
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- Kalkulator Pestisida Content (NEW LOGIC) -->
+                <div id="content-pestisida" class="calculation-content space-y-6 hidden">
+                    <h2 class="text-xl font-semibold text-gray-700">
+                        <i class="fas fa-flask text-emerald-600 mr-2"></i>
+                        Perhitungan Pestisida Spasial
+                    </h2>
+
+                    <div id="pestisida-info-box" class="p-4 bg-yellow-50 text-yellow-800 rounded-lg text-sm">
+                        <p class="font-semibold">Informasi Dasar:</p>
+                        <ul class="list-disc list-inside ml-4">
+                            <li>Volume 1 Tangki Semprot: **15 Liter**</li>
+                            <li>Dosis dihitung berdasarkan **Dosis/ha** dan **Konsentrasi/L**</li>
+                            <li id="info-volume-semprot" class="hidden">Volume Semprot Ideal: <span id="volume-semprot-ideal-text" class="font-bold">0 L/ha</span></li>
+                        </ul>
+                        <p class="mt-2 text-red-600 font-bold">Pastikan Luasan Lahan sudah diukur pada peta di sebelah kiri!</p>
+                    </div>
+
+                    <!-- Input Dosis per Hektar -->
+                    <div class="flex flex-col space-y-4">
+                        <div class="flex-1">
+                            <label for="pestisida-dosis-ha" class="block text-sm font-medium text-gray-700 mb-1">1. Dosis Rekomendasi per Hektar (L/ha atau kg/ha)</label>
+                            <input type="number" id="pestisida-dosis-ha" placeholder="Contoh: 1.5 (L/ha) atau 0.4 (kg/ha)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500" min="0" step="0.01">
+                        </div>
+                        
+                        <div class="flex-1">
+                            <label for="pestisida-unit-select" class="block text-sm font-medium text-gray-700 mb-1">Satuan Dosis Kemasan</label>
+                            <select id="pestisida-unit-select" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 bg-white">
+                                <option value="L">Liter/Hektar (L/ha) - Cair</option>
+                                <option value="kg">Kilogram/Hektar (kg/ha) - Padat</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Input Konsentrasi per Liter -->
+                    <div class="flex flex-col space-y-4">
+                        <div class="flex-1">
+                            <label for="pestisida-konsentrasi" class="block text-sm font-medium text-gray-700 mb-1">2. Konsentrasi Produk (mL/L atau gram/L)</label>
+                            <input type="number" id="pestisida-konsentrasi" placeholder="Contoh: 2 (mL/L) atau 5 (gram/L)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500" min="0" step="0.01">
+                        </div>
+                        
+                        <div class="flex-1">
+                            <label for="pestisida-konsentrasi-unit" class="block text-sm font-medium text-gray-700 mb-1">Satuan Konsentrasi</label>
+                            <select id="pestisida-konsentrasi-unit" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 bg-white">
+                                <option value="mL">mililiter/Liter (mL/L) - Cair</option>
+                                <option value="g">gram/Liter (gram/L) - Padat</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button onclick="calculatePestisidaSpasial()" class="w-full bg-emerald-600 text-white p-3 rounded-lg font-bold hover:bg-emerald-700 transition-colors shadow-md">
+                        HITUNG KEBUTUHAN PESTISIDA
+                    </button>
+
+                    <!-- Results Pestisida -->
+                    <div id="results-pestisida" class="hidden">
+                        <h3 class="font-semibold text-lg mb-3 text-gray-700">Hasil Perhitungan untuk Luas Lahan Anda:</h3>
+                        
+                        <!-- Output Area Digunakan -->
+                        <div class="bg-gray-100 p-4 rounded-lg mb-4 border-l-4 border-gray-400">
+                            <p class="text-sm text-gray-600">Luas Lahan yang Digunakan</p>
+                            <p id="area-pestisida-used" class="font-semibold text-xl text-gray-800">0 ha</p>
+                        </div>
+                        
+                        <!-- Output Dosis Per Tangki (Menggunakan Konsentrasi) -->
+                        <div class="bg-gray-100 p-4 rounded-lg mb-4 border-l-4 border-emerald-500">
+                            <p class="text-sm text-gray-600">Dosis Pestisida per Tangki (15L)</p>
+                            <p id="dosis-per-tangki" class="font-semibold text-xl text-emerald-600">0 mL/g</p>
+                        </div>
+                        
+                        
+                        <!-- Output Tangki (Diperbaiki agar seragam) -->
+                        <div class="bg-blue-100 p-4 rounded-lg mb-4 border-l-4 border-blue-500 h-24 flex flex-col justify-center">
+                            <p class="text-sm text-gray-600">Total Tangki Semprot (15L) - Dibulatkan</p>
+                            <p id="total-tangki-ceil" class="font-semibold text-2xl text-blue-700">0 Tangki</p>
+                            <p id="total-tangki-raw" class="text-xs text-blue-600 mt-1">Diperlukan 0.00 tangki secara presisi</p>
+                        </div>
+
+                        <!-- Output Dosis Total (Diperbaiki untuk menampilkan Liter/Kg dan mL/g) -->
+                        <div class="bg-gray-100 p-4 rounded-lg border-l-4 border-emerald-500 h-24 flex flex-col justify-center">
+                            <p class="text-sm text-gray-600">Total Kebutuhan Pestisida (Pembulatan)</p>
+                            <p id="total-dosis-pestisida-main" class="font-semibold text-2xl text-emerald-600">0 L/kg</p>
+                            <p id="total-dosis-pestisida-sub" class="text-xs text-emerald-600 mt-1">0 mL/g secara presisi</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- KONSTANTA GLOBAL ---
+        const CONVERSION_FACTOR = 1000; // 1 L = 1000 mL, 1 kg = 1000 gram
+        const TANK_VOLUME = 15; // Volume 1 Tangki Semprot dalam Liter
+        
+        // District-specific fertilizer dosage standards per hectare
+        const DISTRICT_STANDARDS = {
+            'macang-pacar': { urea: 150, npk: 300, name: 'Macang Pacar' },
+            'kuwus': { urea: 200, npk: 300, name: 'Kuwus' },
+            'lembor': { urea: 250, npk: 300, name: 'Lembor' },
+            'sano-nggoang': { urea: 200, npk: 300, name: 'Sano Nggoang' },
+            'komodo': { urea: 225, npk: 250, name: 'Komodo' },
+            'boleng': { urea: 225, npk: 250, name: 'Boleng' },
+            'welak': { urea: 150, npk: 300, name: 'Welak' },
+            'ndoso': { urea: 200, npk: 300, name: 'Ndoso' },
+            'lembor-selatan': { urea: 200, npk: 300, name: 'Lembor Selatan' },
+            'mbeliling': { urea: 150, npk: 300, name: 'Mbeliling' },
+            'pacar': { urea: 175, npk: 375, name: 'Pacar' },
+            'kuwus-barat': { urea: 175, npk: 375, name: 'Kuwus Barat' }
+        };
+
+        // --- Variabel State ---
+        let selectedCrop = null;
+        let selectedDistrict = null;
+        let currentArea = 0; // Area in square meters (m²)
+        let currentAreaHa = 0; // Area in hectares (ha)
+
+
+        // --- SETUP PETA LEAFLET ---
+        const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        });
+
+        const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles © Esri'
+        });
+
+        const map = L.map('map', {
+            center: [-8.81057322246452, 120.19780682083613], // Centered on Manggarai Barat (default from user's file)
+            zoom: 13,
+            layers: [osmLayer]
+        });
+
+        const baseMaps = {
+            "OpenStreetMap": osmLayer,
+            "Satellite": satelliteLayer
+        };
+        L.control.layers(baseMaps).addTo(map);
+
+        const drawnItems = new L.FeatureGroup();
+        map.addLayer(drawnItems);
+
+        const drawControl = new L.Control.Draw({
+            draw: {
+                polygon: {
+                    allowIntersection: false,
+                    showArea: true,
+                    shapeOptions: {
+                        color: '#10b981' // emerald-500
+                    }
+                },
+                marker: false,
+                circlemarker: false,
+                circle: false,
+                rectangle: false, // Disarankan menggunakan Polygon untuk bentuk lahan tidak teratur
+                polyline: false
+            },
+            edit: {
+                featureGroup: drawnItems,
+                remove: true
+            }
+        });
+        map.addControl(drawControl);
+
+
+        // --- EVENT HANDLERS PETA ---
+
+        /**
+         * Mengupdate tampilan area di UI dan state global.
+         * @param {number} areaInSquareMeters - Luas area dalam m².
+         */
+        function updateAreaDisplay(areaInSquareMeters) {
+            currentArea = areaInSquareMeters;
+            currentAreaHa = areaInSquareMeters / 10000;
+
+            document.getElementById('area-m2').textContent = Math.round(areaInSquareMeters).toLocaleString();
+            document.getElementById('area-ha').textContent = currentAreaHa.toFixed(4);
+            document.getElementById('area-acres').textContent = (currentArea / 4046.86).toFixed(4);
+        }
+
+        map.on('draw:created', function(e) {
+            drawnItems.clearLayers();
+            const layer = e.layer;
+            drawnItems.addLayer(layer);
+            
+            let areaInSquareMeters;
+            if (e.layerType === 'polygon' || e.layerType === 'rectangle') {
+                const latlngs = layer.getLatLngs()[0] || layer.getLatLngs(); // Handle Polygon and Rectangle
+                areaInSquareMeters = L.GeometryUtil.geodesicArea(latlngs);
+            }
+            
+            updateAreaDisplay(areaInSquareMeters);
+            calculateFertilizer(); // Hitung pupuk setelah area diukur
+            calculatePestisidaSpasial(); // Hitung pestisida setelah area diukur
+
+            const areaHa = currentAreaHa.toFixed(4);
+            layer.bindPopup(`Area: ${areaHa} hectares`).openPopup();
+        });
+
+        map.on('draw:edited', function(e) {
+            const layers = e.layers;
+            layers.eachLayer(function(layer) {
+                const latlngs = layer.getLatLngs()[0] || layer.getLatLngs();
+                const areaInSquareMeters = L.GeometryUtil.geodesicArea(latlngs);
+                updateAreaDisplay(areaInSquareMeters);
+                calculateFertilizer();
+                calculatePestisidaSpasial();
+                
+                const areaHa = currentAreaHa.toFixed(4);
+                layer.setPopupContent(`Area: ${areaHa} hectares`).openPopup();
+            });
+        });
+
+        map.on('draw:deleted', function() {
+            updateAreaDisplay(0);
+            calculateFertilizer();
+            calculatePestisidaSpasial();
+        });
+
+        document.getElementById('reset-map').addEventListener('click', function() {
+            drawnItems.clearLayers();
+            updateAreaDisplay(0);
+            calculatePestisidaSpasial();
+        });
+
+
+        // --- FUNGSI UTILITY TAB ---
+
+        /**
+         * Mengganti tab perhitungan (Pupuk/Pestisida).
+         * @param {string} activeTab - 'pupuk' atau 'pestisida'.
+         */
+        function switchCalculationTab(activeTab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('border-transparent', 'text-gray-500', 'hover:bg-gray-50');
+            });
+
+            document.querySelectorAll('.calculation-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+
+            document.getElementById(`tab-${activeTab}`).classList.add('tab-active');
+            document.getElementById(`tab-${activeTab}`).classList.remove('border-transparent', 'text-gray-500', 'hover:bg-gray-50');
+            document.getElementById(`content-${activeTab}`).classList.remove('hidden');
+
+            // Recalculate when switching tabs in case area has changed
+            if (activeTab === 'pupuk') {
+                calculateFertilizer();
+            } else if (activeTab === 'pestisida') {
+                calculatePestisidaSpasial();
+            }
+        }
+
+
+        // --- LOGIKA KALKULATOR PUPUK (Existing Logic) ---
+
+        // Handle district selection
+        document.getElementById('district-select').addEventListener('change', function() {
+            selectedDistrict = this.value;
+            localStorage.setItem('selectedDistrict', selectedDistrict);
+            this.classList.add('border-green-500', 'bg-green-50');
+            calculateFertilizer();
+        });
+
+        // Restore selected district if any
+        const districtSelectElement = document.getElementById('district-select');
+        const savedDistrict = localStorage.getItem('selectedDistrict');
+        if (savedDistrict && districtSelectElement) {
+            districtSelectElement.value = savedDistrict;
+            selectedDistrict = savedDistrict;
+            districtSelectElement.classList.add('border-green-500', 'bg-green-50');
+        }
+
+        // Handle crop selection
+        document.querySelectorAll('.crop-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.crop-btn').forEach(b => 
+                    b.classList.remove('border-green-500', 'bg-green-50'));
+                
+                this.classList.add('border-green-500', 'bg-green-50');
+                selectedCrop = this.dataset.crop;
+                calculateFertilizer();
+            });
+        });
+
+        function calculateFertilizer() {
+            const results = document.getElementById('results-pupuk');
+            const hectares = currentAreaHa;
+
+            // Logika validasi
+            if (!selectedDistrict || !selectedCrop || hectares <= 0) {
+                results.classList.add('hidden');
+                // Beri peringatan visual jika salah satu input penting kosong
+                if (!selectedDistrict) {
+                     document.getElementById('district-select').classList.add('border-red-500');
+                } else {
+                     document.getElementById('district-select').classList.remove('border-red-500');
+                }
+                return;
+            }
+            
+            document.getElementById('district-select').classList.remove('border-red-500');
+            results.classList.remove('hidden');
+
+            let ureaAmount, npkAmount, suggestions;
+            const district = DISTRICT_STANDARDS[selectedDistrict];
+
+            // Default calculation based on Rice
+            if (selectedCrop === 'rice') {
+                ureaAmount = (hectares * district.urea).toFixed(2);
+                npkAmount = (hectares * district.npk).toFixed(2);
+
+                suggestions = `Untuk lahan Padi di Kecamatan ${district.name} seluas ${hectares.toFixed(4)} ha:\n\n`;
+                suggestions += `Rekomendasi dosis pupuk:\n`;
+                suggestions += `• Pupuk Urea: ${ureaAmount} kg\n`;
+                suggestions += `• Pupuk NPK: ${npkAmount} kg\n\n`;
+
+                const npk50 = (npkAmount * 0.5).toFixed(2);
+                const npk25 = (npkAmount * 0.25).toFixed(2);
+                const urea33 = (ureaAmount / 3).toFixed(2);
+                suggestions += "Saran: Aplikasikan pupuk dalam 2-3 kali pembagian selama masa tanam.\n\n";
+                suggestions += "Dosis anjuran pupuk untuk Padi:\n\n";
+                suggestions += "1. Pupuk NPK\n";
+                suggestions += "Waktu aplikasi:\n";
+                    suggestions += `• 50% diberikan saat tanam (umur 0 hari): ${npk50} kg\n`;
+                    suggestions += `• 25% diberikan pada fase anakan maksimum (umur 21–25 hari): ${npk25} kg\n`;
+                    suggestions += `• 25% diberikan pada fase primordia (umur 40–45 hari): ${npk25} kg\n\n`;
+                    suggestions += "2. Pupuk Urea (Nitrogen)\n";
+                    suggestions += "Waktu aplikasi:\n";
+                    suggestions += `• 1/3 bagian saat tanam (umur 0 hari): ${urea33} kg\n`;
+                    suggestions += `• 1/3 bagian saat umur 21–25 hari (anakan maksimum): ${urea33} kg\n`;
+                    suggestions += `• 1/3 bagian saat umur 40–45 hari (primordia): ${urea33} kg`;
+                } else if (selectedCrop === 'corn') {
+                    // Example for Corn (Doses are placeholders as they were not district-specific in the original file)
+                    ureaAmount = (hectares * 250).toFixed(2);
+                    npkAmount = (hectares * 350).toFixed(2);
+                    suggestions = `Untuk lahan Jagung seluas ${hectares.toFixed(4)} ha:\n\n`;
+                    suggestions += `Rekomendasi dosis pupuk:\n`;
+                    suggestions += `• Pupuk Urea: ${ureaAmount} kg\n`;
+                    suggestions += `• Pupuk NPK: ${npkAmount} kg\n\n`;
+                    suggestions += "Saran: Aplikasikan NPK saat tanam dan Urea dalam 2 kali pembagian (30 dan 45 hari setelah tanam).";
+                } else if (selectedCrop === 'legumes') {
+                    // Example for Legumes (Doses are placeholders)
+                    ureaAmount = (hectares * 50).toFixed(2);
+                    npkAmount = (hectares * 150).toFixed(2);
+                    suggestions = `Untuk lahan Kedelai seluas ${hectares.toFixed(4)} ha:\n\n`;
+                    suggestions += `Rekomendasi dosis pupuk:\n`;
+                    suggestions += `• Pupuk Urea: ${ureaAmount} kg\n`;
+                    suggestions += `• Pupuk NPK: ${npkAmount} kg\n\n`;
+                    suggestions += "Saran: Aplikasikan semua pupuk sebagai aplikasi dasar sebelum tanam.";
+                }
+
+                // Update display
+                document.getElementById('urea-amount').textContent = `${ureaAmount} kg`;
+                document.getElementById('npk-amount').textContent = `${npkAmount} kg`;
+                document.getElementById('suggestions').textContent = suggestions;
+            }
+
+
+        // --- LOGIKA KALKULATOR PESTISIDA (Updated Logic) ---
+
+        function calculatePestisidaSpasial() {
+            const dosisInput = document.getElementById('pestisida-dosis-ha');
+            const unitSelect = document.getElementById('pestisida-unit-select');
+            const konsentrasiInput = document.getElementById('pestisida-konsentrasi'); 
+            const konsentrasiUnitSelect = document.getElementById('pestisida-konsentrasi-unit'); 
+
+            const resultsDiv = document.getElementById('results-pestisida');
+            const areaUsedDisplay = document.getElementById('area-pestisida-used');
+            const volumeSemprotInfo = document.getElementById('info-volume-semprot');
+            const volumeSemprotText = document.getElementById('volume-semprot-ideal-text');
+            const hectares = currentAreaHa;
+
+            const dosisHa = parseFloat(dosisInput.value);
+            const konsentrasi = parseFloat(konsentrasiInput.value);
+            
+            const dosisUnit = unitSelect.value; // L atau kg
+            const konsentrasiUnit = konsentrasiUnitSelect.value; // mL atau g
+            let resultUnitKecil = (konsentrasiUnit === 'mL' ? "mL" : "gram");
+            let resultUnitBesar = (konsentrasiUnit === 'mL' ? "L" : "kg"); // Liter atau Kilogram
+            
+            // 1. Validasi Luas Lahan
+            if (hectares <= 0) {
+                resultsDiv.classList.add('hidden');
+                volumeSemprotInfo.classList.add('hidden'); // Sembunyikan info volume semprot
+                areaUsedDisplay.textContent = '0 ha'; // Reset display
+                return;
+            }
+
+            // 2. Update Display Luas Lahan
+            areaUsedDisplay.textContent = `${hectares.toFixed(4)} ha`;
+            
+            // 3. Validasi Dosis & Konsentrasi Input
+            if (isNaN(dosisHa) || dosisHa <= 0 || isNaN(konsentrasi) || konsentrasi <= 0) {
+                resultsDiv.classList.add('hidden');
+                volumeSemprotInfo.classList.add('hidden'); // Sembunyikan info volume semprot
+                return;
+            }
+
+            resultsDiv.classList.remove('hidden');
+            volumeSemprotInfo.classList.remove('hidden'); // Tampilkan info volume semprot
+
+            // --- PERHITUNGAN INTI BERDASARKAN RUMUS BARU ---
+            
+            // A. Dosis Dikonversi ke Unit Kecil (mL atau gram) per Hektar
+            const dosisHaUnitKecil = dosisHa * CONVERSION_FACTOR; 
+            
+            // B. Dosis Per Tangki (mL/gram)
+            const dosisPerTangki = konsentrasi * TANK_VOLUME;
+            
+            // C. Volume Semprot Ideal (L/ha)
+            const volumeSemprotIdeal = dosisHaUnitKecil / konsentrasi;
+            
+            // D. Total Tangki yang Dibutuhkan (CEIL)
+            const totalTangkiRaw = (volumeSemprotIdeal / TANK_VOLUME) * hectares; 
+            const totalTangki = Math.ceil(totalTangkiRaw);
+
+            // E. Total Dosis (mL/gram)
+            const totalDosisPestisidaKecil = dosisHaUnitKecil * hectares;
+
+            // F. Total Dosis (L/kg) - Dibagi 1000
+            const totalDosisPestisidaBesar = totalDosisPestisidaKecil / CONVERSION_FACTOR;
+
+            // --- LOGIKA PENYESUAIAN TAMPILAN SATUAN ---
+            let mainAmount;
+            let mainUnit;
+            let subAmount;
+            let subUnit;
+
+            // Jika total dosis kurang dari 1 unit besar (1 L atau 1 kg), tampilkan dalam unit kecil (mL/gram)
+            if (totalDosisPestisidaBesar < 1.0) {
+                mainAmount = totalDosisPestisidaKecil.toFixed(0);
+                mainUnit = resultUnitKecil;
+                
+                // Jika unit utama adalah unit kecil, unit sub adalah unit besar (sebagai info)
+                subAmount = totalDosisPestisidaBesar.toFixed(3); // Tampilkan 3 angka desimal untuk liter
+                subUnit = resultUnitBesar;
+                
+            } else {
+                // Jika total dosis 1 unit besar atau lebih, tampilkan dalam unit besar (L/kg)
+                mainAmount = totalDosisPestisidaBesar.toFixed(0);
+                mainUnit = resultUnitBesar;
+
+                // Unit sub tetap unit kecil (sebagai info presisi)
+                subAmount = totalDosisPestisidaKecil.toFixed(2);
+                subUnit = resultUnitKecil;
+            }
+
+
+            // --- Update Display ---
+            document.getElementById('dosis-per-tangki').textContent = `${dosisPerTangki.toFixed(2)} ${resultUnitKecil}`;
+            
+            // Update Volume Semprot Ideal di dalam kotak Info Dasar
+            volumeSemprotText.textContent = `${volumeSemprotIdeal.toFixed(2)} L/ha`;
+            
+            // Update Output Tangki
+            document.getElementById('total-tangki-ceil').textContent = `${totalTangki} Tangki`;
+            document.getElementById('total-tangki-raw').textContent = `Diperlukan ${totalTangkiRaw.toFixed(2)} tangki secara presisi`;
+            
+            // Update Output Dosis Total (Menggunakan Logika Penyesuaian)
+            document.getElementById('total-dosis-pestisida-main').textContent = `${mainAmount} ${mainUnit}`;
+            document.getElementById('total-dosis-pestisida-sub').textContent = `${subAmount} ${subUnit} secara presisi`;
+        }
+        
+        // Tambahkan event listener untuk memicu perhitungan pestisida
+        document.getElementById('pestisida-dosis-ha').addEventListener('input', calculatePestisidaSpasial);
+        document.getElementById('pestisida-unit-select').addEventListener('change', calculatePestisidaSpasial);
+        document.getElementById('pestisida-konsentrasi').addEventListener('input', calculatePestisidaSpasial);
+        document.getElementById('pestisida-konsentrasi-unit').addEventListener('change', calculatePestisidaSpasial);
+        
+        // Inisialisasi: Pilih tab Pupuk saat aplikasi dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            switchCalculationTab('pupuk');
+            // Check for saved district on load
+            if (savedDistrict) {
+                calculateFertilizer();
+            }
+        });
+        
+    </script>
+    <footer class="text-center mt-8 mb-6">
+        <p class="text-gray-600 text-sm mb-2">&copy; Thomas Ofni Sonny Pratama</p>
+        <p class="text-gray-500 text-sm">Penyuluh Pertanian - Dinas Tanaman Pangan, Hortikultura, dan Perkebunan Kab. Manggarai Barat</p>
+    </footer>
+</body>
+</html>
